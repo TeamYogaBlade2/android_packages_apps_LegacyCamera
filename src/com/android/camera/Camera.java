@@ -1066,6 +1066,13 @@ public class Camera extends ActivityBase implements FocusManager.Listener,
 
     @Override
     public void playSound(int soundId) {
+        // MediaActionSound.release() (called from onPause) nuls out its
+        // internal SoundPool but leaves the MediaActionSound object alive.
+        // The autofocus callback can then call playSound() again and crash
+        // with an NPE on the null SoundPool. Re-create it lazily.
+        if (mCameraSound == null) {
+            mCameraSound = new MediaActionSound();
+        }
         mCameraSound.play(soundId);
     }
 
@@ -1591,7 +1598,12 @@ public class Camera extends ActivityBase implements FocusManager.Listener,
         stopPreview();
         // Close the camera now because other activities may need to use it.
         closeCamera();
-        if (mCameraSound != null) mCameraSound.release();
+        if (mCameraSound != null) {
+            mCameraSound.release();
+            // release() only clears the internal SoundPool; drop the object
+            // too so playSound() knows it has to create a fresh one.
+            mCameraSound = null;
+        }
         resetScreenOn();
 
         // Clear UI.
