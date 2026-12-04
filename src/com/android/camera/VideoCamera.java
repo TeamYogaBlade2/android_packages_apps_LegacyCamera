@@ -1246,13 +1246,20 @@ public class VideoCamera extends ActivityBase
         // what activity.getWindowManager().getDefaultDisplay().getRotation() would return,
         // which is the orientation the graphics need to rotate in order to render correctly.
         int rotation = 0;
+        CameraInfo info = CameraHolder.instance().getCameraInfo()[mCameraId];
         if (mOrientation != OrientationEventListener.ORIENTATION_UNKNOWN) {
-            CameraInfo info = CameraHolder.instance().getCameraInfo()[mCameraId];
             if (info.facing == CameraInfo.CAMERA_FACING_FRONT) {
                 rotation = (info.orientation - mOrientation + 360) % 360;
             } else {  // back-facing camera
                 rotation = (info.orientation + mOrientation) % 360;
             }
+        }
+        if (info.facing != CameraInfo.CAMERA_FACING_FRONT) {
+            // B8000: 4.4 HAL 的 video 帧相对 preview 上下翻转 180°（sensor
+            // 倒装；拍照的 JPEG EXIF 已由 HAL proxy 固定为 3）。MP4 的旋转
+            // 元数据要补同样的 180°，否则播放器显示上下颠倒。设备平放时
+            // mOrientation 是 UNKNOWN，也要补。
+            rotation = (rotation + 180) % 360;
         }
         mMediaRecorder.setOrientationHint(rotation);
         mOrientationCompensationAtRecordStart = mOrientationCompensation;
